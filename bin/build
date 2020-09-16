@@ -4,6 +4,8 @@ set -e -u -o pipefail
 source "$(dirname "$0")/set_k8s_context"
 
 # $1 secret name
+# $2 ecr username
+# $3 ecr password
 authenticate_with_ecr() {
   echo "Getting secrets from AWS"
   export AWS_DEFAULT_REGION=eu-west-2
@@ -12,12 +14,12 @@ authenticate_with_ecr() {
   export ECR_REPO_URL=$(kubectl get secrets -n formbuilder-repos "$1" -o jsonpath='{.data.repo_url}' | base64 -d)
 
   echo 'Logging into AWS ECR...'
-  aws ecr get-login-password --region eu-west-2 | docker login --username ${ecr_username} --password-stdin ${ecr_password}
+  aws ecr get-login-password --region eu-west-2 | docker login --username "$2" --password-stdin "$3"
 }
 
-ecr_image_exists() {
-  aws ecr describe-images --repository-name ${ECR_REPO_URL} --image-ids imageTag=${build_SHA} 2> /dev/null ||:
-}
+# ecr_image_exists() {
+#   aws ecr describe-images --repository-name ${ECR_REPO_URL} --image-ids imageTag=${build_SHA} 2> /dev/null ||:
+# }
 
 k8s_token=$(echo $K8S_TOKEN | base64 -d)
 k8s_namespace=formbuilder-repos
@@ -57,7 +59,7 @@ for ecr_credential in ${ecr_credentials[@]}; do
     fi
 
     if [[ -f $dockerfile ]]; then
-      authenticate_with_ecr ${ecr_credential}
+      authenticate_with_ecr ${ecr_credential} ${ecr_username} ${ecr_password}
 
       # Check if the image already exists
       # '\\ true' stops errors if the images doesn't exist
@@ -74,12 +76,8 @@ for ecr_credential in ${ecr_credentials[@]}; do
       echo "Pushing latest-${environment_name} docker image..."
       docker push ${ECR_REPO_URL}:latest-${environment_name}
 
-      if [[ $(ecr_image_exists) == 0 ]]; then
-        echo "Image with build SHA ${build_SHA} already exists. Not pushing."
-      else
-        echo "Pushing build SHA ${build_SHA} docker image..."
-        docker push ${ECR_REPO_URL}:${build_SHA}
-      fi
+      echo "Pushing build SHA ${build_SHA} docker image..."
+      docker push ${ECR_REPO_URL}:${build_SHA}
     else
       echo "Dockerfile ${dockerfile} not found! :("
     fi
