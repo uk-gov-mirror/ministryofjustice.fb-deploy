@@ -3,6 +3,10 @@ set -e -u -o pipefail
 
 source "$(dirname "$0")/set_k8s_context"
 
+ecr_image_exists() {
+  aws ecr describe-images --repository-name=${ECR_REPO_URL} --image-ids=imageTag=${build_SHA} 2> /dev/null ||:
+}
+
 k8s_token=$(echo $K8S_TOKEN | base64 -d)
 k8s_namespace=formbuilder-repos
 
@@ -66,7 +70,7 @@ for ecr_credential in ${ecr_credentials[@]}; do
       echo "Pushing latest-${environment_name} docker image..."
       docker push ${ECR_REPO_URL}:latest-${environment_name}
 
-      if [[ $(docker image inspect ${ECR_REPO_URL}:${build_SHA} || false) ]]; then
+      if [[ $(ecr_image_exists) ]]; then
         echo "Image with build SHA ${build_SHA} already exists. Not pushing."
       else
         echo "Pushing build SHA ${build_SHA} docker image..."
