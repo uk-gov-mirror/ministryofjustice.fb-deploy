@@ -16,7 +16,7 @@ authenticate_with_ecr() {
 }
 
 ecr_image_exists() {
-  aws ecr describe-images --repository-name=${ECR_REPO_URL} --image-ids=imageTag=${build_SHA} 2> /dev/null ||:
+  aws ecr describe-images --repository-name ${ECR_REPO_URL} --image-ids imageTag=${build_SHA} 2> /dev/null ||:
 }
 
 k8s_token=$(echo $K8S_TOKEN | base64 -d)
@@ -59,8 +59,8 @@ for ecr_credential in ${ecr_credentials[@]}; do
     if [[ -f $dockerfile ]]; then
       authenticate_with_ecr ${ecr_credential}
 
-      # Check if the image already exists (i.e we are building for Live)
-      # '\\ true' stops errors if the images doesn't exist (i.e we are building for Test)
+      # Check if the image already exists
+      # '\\ true' stops errors if the images doesn't exist
       echo "Pulling image with ${build_SHA} tag if it exists..."
       docker pull ${ECR_REPO_URL}:${build_SHA} || true
 
@@ -74,7 +74,7 @@ for ecr_credential in ${ecr_credentials[@]}; do
       echo "Pushing latest-${environment_name} docker image..."
       docker push ${ECR_REPO_URL}:latest-${environment_name}
 
-      if [[ $(ecr_image_exists) ]]; then
+      if [[ $(ecr_image_exists) == 0 ]]; then
         echo "Image with build SHA ${build_SHA} already exists. Not pushing."
       else
         echo "Pushing build SHA ${build_SHA} docker image..."
