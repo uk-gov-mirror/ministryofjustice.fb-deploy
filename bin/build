@@ -51,13 +51,27 @@ for ecr_credential in ${ecr_credentials[@]}; do
     fi
 
     if [[ -f $dockerfile ]]; then
-      docker build -t ${ECR_REPO_URL}:latest-${environment_name} -t ${ECR_REPO_URL}:${build_SHA} -f ${dockerfile} .
+      # Check if the image already exists (i.e we are building for Live)
+      # '\\ true' stops errors if the images doesn't exist (i.e we are building for Test)
+      echo "Pulling image with ${build_SHA} tag if it exists..."
+      docker pull ${ECR_REPO_URL}:${build_SHA} || true
 
-      echo 'Pushing latest docker image...'
+      echo "Building image for latest-${environment_name} and ${build_SHA}..."
+      docker build \
+        --cache-from ${ECR_REPO_URL}:${build_SHA} \
+        -t ${ECR_REPO_URL}:latest-${environment_name} \
+        -t ${ECR_REPO_URL}:${build_SHA} \
+        -f ${dockerfile} .
+
+      echo "Pushing latest-${environment_name} docker image..."
       docker push ${ECR_REPO_URL}:latest-${environment_name}
 
-      echo 'Pushing current build SHA docker image...'
-      docker push ${ECR_REPO_URL}:${build_SHA}
+      if [[ $(docker image inspect ${ECR_REPO_URL}:${build_SHA} || false) ]]; then
+        echo "Image with build SHA ${build_SHA} already exists. Not pushing."
+      else
+        echo "Pushing build SHA ${build_SHA} docker image..."
+        docker push ${ECR_REPO_URL}:${build_SHA}
+      fi
     else
       echo "Dockerfile ${dockerfile} not found! :("
     fi
