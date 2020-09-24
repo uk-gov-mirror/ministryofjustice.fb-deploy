@@ -62,6 +62,8 @@ fi
 values_config="app-secrets/values/${environment_full_name}-values.yaml"
 if [[ -f "$values_config" ]]; then
   helm_command="${helm_command} -f $values_config"
+  echo "Applying $values_config"
+  kubectl -n ${namespace} apply -f ${values_config}
 else
   echo "${values_config} not found. Skipping"
 fi
@@ -69,6 +71,8 @@ fi
 shared_config="app-secrets/secrets/shared-secrets-values.yaml"
 if [[ -f "$shared_config" ]]; then
   helm_command="${helm_command} -f $shared_config"
+  echo "Applying $shared_config"
+  kubectl -n ${namespace} apply -f ${shared_config}
 else
   echo "${shared_config} not found. Skipping"
 fi
@@ -76,6 +80,8 @@ fi
 secrets_config="app-secrets/secrets/${environment_full_name}-secrets-values.yaml"
 if [[ -f "$secrets_config" ]]; then
   helm_command="${helm_command} -f $secrets_config"
+  echo "Applying $secrets_config"
+  kubectl -n ${namespace} apply -f ${secrets_config}
 else
   echo "${secrets_config} not found. Skipping"
 fi
